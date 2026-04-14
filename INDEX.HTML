@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    
+    <title>御謙團隊 - 全方位資產試算系統</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .brand-gradient {
+            background: linear-gradient(135deg, #a5f3fc 0%, #22d3ee 100%);
+        }
+
+        .card {
+            background: white;
+            border-radius: 1.25rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e2e8f0;
+        }
+
+        .input-focus:focus {
+            outline: none;
+            border: 2px solid #0891b2;
+            background-color: #ffffff;
+        }
+
+        input, select, button {
+            font-size: 16px !important; 
+            min-height: 50px;
+        }
+
+        .main-tab.active {
+            background-color: #0f172a;
+            color: #ffffff;
+        }
+
+        .sub-tab.active {
+            border-bottom: 3px solid #0f172a;
+            color: #0f172a;
+            font-weight: 900;
+        }
+    </style>
+</head>
+<body class="pb-10">
+
+    <header class="brand-gradient pt-10 pb-14 px-6 text-center shadow-sm">
+        <h1 class="text-slate-900 text-2xl font-black tracking-tight mb-1">全方位資產試算系統</h1>
+        <p class="text-slate-800 text-xs font-bold tracking-[0.2em] uppercase opacity-80">御謙團隊 | RFP 專業服務</p>
+    </header>
+
+    <main class="max-w-5xl mx-auto -mt-10 px-4">
+        
+        <div class="flex bg-white rounded-2xl shadow-xl p-1.5 mb-6 border border-slate-200">
+            <button onclick="switchMainTab('debt')" id="main-tab-debt" class="main-tab active flex-1 py-3 text-sm font-black rounded-xl transition-all">負債管理</button>
+            <button onclick="switchMainTab('asset')" id="main-tab-asset" class="main-tab flex-1 py-3 text-sm font-black rounded-xl text-slate-500 transition-all">資產模擬</button>
+            <button onclick="switchMainTab('efficiency')" id="main-tab-efficiency" class="main-tab flex-1 py-3 text-sm font-black rounded-xl text-slate-500 transition-all">效率試算</button>
+        </div>
+
+        <div id="debt-sub-tabs" class="flex justify-around mb-6 border-b border-slate-200 bg-white/50 rounded-t-xl overflow-hidden">
+            <button onclick="switchSubMode('calc')" id="tab-calc" class="sub-tab active flex-1 py-3 text-xs font-black">還款試算</button>
+            <button onclick="switchSubMode('reverse_rate')" id="tab-reverse_rate" class="sub-tab flex-1 py-3 text-xs font-black text-slate-400">利率回推</button>
+            <button onclick="switchSubMode('reverse_limit')" id="tab-reverse_limit" class="sub-tab flex-1 py-3 text-xs font-black text-slate-400">額度回推</button>
+        </div>
+
+        <div id="asset-sub-tabs" class="hidden flex justify-around mb-6 border-b border-slate-200 bg-white/50 rounded-t-xl overflow-hidden">
+            <button onclick="switchSubMode('periodic')" id="tab-periodic" class="sub-tab active flex-1 py-3 text-xs font-black">定期定額</button>
+            <button onclick="switchSubMode('target')" id="tab-target" class="sub-tab flex-1 py-3 text-xs font-black text-slate-400">目標回推</button>
+        </div>
+
+        <div id="efficiency-sub-tabs" class="hidden flex justify-around mb-6 border-b border-slate-200 bg-white/50 rounded-t-xl overflow-hidden">
+            <button onclick="switchSubMode('irr')" id="tab-irr" class="sub-tab active flex-1 py-3 text-xs font-black">IRR 評估</button>
+            <button onclick="switchSubMode('cashflow')" id="tab-cashflow" class="sub-tab flex-1 py-3 text-xs font-black text-slate-400">現金流規劃</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <div class="lg:col-span-5 space-y-6">
+                <div class="card p-6">
+                    <h2 class="text-sm font-black border-l-4 border-slate-900 pl-3 mb-6 text-slate-900 uppercase tracking-widest">核心數據設定</h2>
+                    <div id="inputs-container" class="space-y-4">
+                        </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-7 space-y-6">
+                <div class="card brand-gradient p-8 text-center shadow-md relative overflow-hidden border-none">
+                    <div class="relative z-10">
+                        <p id="mainLabel" class="text-slate-900/60 text-xs font-black mb-3 tracking-widest uppercase">計算結果</p>
+                        <div class="flex items-baseline justify-center">
+                            <span id="mainUnit" class="text-2xl mr-2 font-light text-slate-800">NT$</span>
+                            <span id="mainValue" class="text-5xl md:text-7xl font-black tracking-tighter text-slate-900">--</span>
+                        </div>
+                        <div id="subInfo" class="mt-6 inline-block bg-white/40 px-6 py-2 rounded-full text-[11px] font-black border border-white/50 backdrop-blur-sm text-slate-900">
+                            <span id="subLabel">寬限期應還:</span> <span id="subValue" class="underline underline-offset-4">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card p-6">
+                    <h3 id="chartTitle" class="text-[10px] font-black text-slate-400 mb-6 uppercase tracking-widest border-b pb-2">視覺化趨勢分析</h3>
+                    <div class="w-full h-72 relative">
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="card p-5 border-l-8 border-slate-900 flex flex-col justify-center">
+                        <p id="sideLabel1" class="text-slate-500 text-[10px] font-black uppercase mb-1">數據 A</p>
+                        <p id="sideValue1" class="text-2xl font-black text-slate-900 tracking-tight">--</p>
+                    </div>
+                    <div id="sideCard2" class="card p-5 border-l-8 border-rose-600 flex flex-col justify-center">
+                        <p id="sideLabel2" class="text-slate-500 text-[10px] font-black uppercase mb-1">數據 B</p>
+                        <p id="sideValue2" class="text-2xl font-black text-rose-700 tracking-tight">--</p>
+                    </div>
+                </div>
+
+                <div class="card p-6">
+                    <h2 class="text-[10px] font-black text-slate-400 mb-6 uppercase tracking-widest border-b pb-2">精確試算清單</h2>
+                    <div id="summary-list" class="space-y-4">
+                        </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-16 px-4 text-center">
+            <p class="text-[10px] text-slate-500 leading-relaxed max-w-2xl mx-auto font-medium opacity-70">
+                ※ 法遵提醒：本試算工具之結果僅供參考，不具備法律契約效力。資產模擬與提領計算係基於數學模型假設（複利），實際價值將受市場波動與合約規範影響。御謙團隊建議您依自身需求諮詢專業顧問。
+            </p>
+            <div class="mt-10 flex flex-col items-center space-y-4">
+                <div class="h-px w-16 bg-slate-300"></div>
+                <span class="text-[11px] font-black text-slate-800 tracking-[0.4em] uppercase">御謙團隊 | 專業、價值、誠信</span>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        let currentMain = 'debt';
+        let currentSub = 'calc';
+        const formatter = new Intl.NumberFormat('zh-TW');
+        let chartInstance = null;
+
+        function switchMainTab(tab) {
+            currentMain = tab;
+            document.getElementById('main-tab-debt').className = (tab === 'debt' ? 'main-tab active flex-1 py-3 text-sm font-black rounded-xl' : 'main-tab flex-1 py-3 text-sm font-black rounded-xl text-slate-500');
+            document.getElementById('main-tab-asset').className = (tab === 'asset' ? 'main-tab active flex-1 py-3 text-sm font-black rounded-xl' : 'main-tab flex-1 py-3 text-sm font-black rounded-xl text-slate-500');
+            document.getElementById('main-tab-efficiency').className = (tab === 'efficiency' ? 'main-tab active flex-1 py-3 text-sm font-black rounded-xl' : 'main-tab flex-1 py-3 text-sm font-black rounded-xl text-slate-500');
+            
+            document.getElementById('debt-sub-tabs').classList.toggle('hidden', tab !== 'debt');
+            document.getElementById('asset-sub-tabs').classList.toggle('hidden', tab !== 'asset');
+            document.getElementById('efficiency-sub-tabs').classList.toggle('hidden', tab !== 'efficiency');
+
+            if (tab === 'debt') currentSub = 'calc';
+            else if (tab === 'asset') currentSub = 'periodic';
+            else if (tab === 'efficiency') currentSub = 'irr';
+
+            renderInputs();
+            updateTabUI();
+            calculate();
+        }
+
+        function switchSubMode(mode) {
+            currentSub = mode;
+            renderInputs();
+            updateTabUI();
+            calculate();
+        }
+
+        function updateTabUI() {
+            const tabs = document.querySelectorAll('.sub-tab');
+            tabs.forEach(t => t.classList.remove('active', 'text-slate-900'));
+            const activeTab = document.getElementById('tab-' + currentSub);
+            if (activeTab) activeTab.classList.add('active', 'text-slate-900');
+        }
+
+        function validateInput(el) {
+            let val = parseFloat(el.value);
+            if (['invYears', 'years', 'payYears', 'irrTotal', 'targetYears', 'targetPayYears', 'cfYears'].includes(el.id)) {
+                if (val > 99) el.value = 99;
+                if (val < 0) el.value = 0;
+                if (el.id === 'targetPayYears') {
+                    const total = parseFloat(document.getElementById('targetYears')?.value || 99);
+                    if (val > total) el.value = total;
+                }
+            }
+            calculate();
+        }
+
+        function renderInputs() {
+            const container = document.getElementById('inputs-container');
+            let html = '';
+            
+            if (currentSub === 'calc') {
+                html = `<div class="space-y-4">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">貸款總額 (NT$)</label>
+                    <input type="number" id="principal" value="10000000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900 text-lg">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">年利率 (%)</label><input type="number" id="rate" value="2.1" step="0.01" inputmode="decimal" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">貸款年限 (年)</label><input type="number" id="years" value="30" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    </div>
+                    <div><label class="block text-[11px] font-black text-slate-600 uppercase">寬限期 (年)</label><input type="number" id="grace" value="0" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">還款方式</label>
+                    <select id="method" onchange="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"><option value="PI">本息平均攤還</option><option value="P">本金平均攤還</option></select>
+                </div>`;
+            } else if (currentSub === 'reverse_rate') {
+                html = `<div class="space-y-4">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">貸款總額 (NT$)</label>
+                    <input type="number" id="principal" value="10000000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900 text-lg">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">寬限期後月還款額 (NT$)</label>
+                    <input type="number" id="payment" value="37450" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-cyan-50 border border-cyan-100 rounded-xl font-black text-slate-900 text-xl">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">總年限 (年)</label><input type="number" id="years" value="30" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">寬限期 (年)</label><input type="number" id="grace" value="0" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    </div>
+                </div>`;
+            } else if (currentSub === 'reverse_limit') {
+                html = `<div class="space-y-4">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">預計月還款預算 (NT$)</label>
+                    <input type="number" id="payment" value="35000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-cyan-50 border border-cyan-100 rounded-xl font-black text-slate-900 text-xl">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">預期利率 (%)</label><input type="number" id="rate" value="2.1" step="0.01" inputmode="decimal" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">貸款年限 (年)</label><input type="number" id="years" value="30" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    </div>
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">寬限期 (年)</label>
+                    <input type="number" id="grace" value="0" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900">
+                </div>`;
+            } else if (currentSub === 'periodic') {
+                html = `<div class="space-y-4">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">首期單筆投入 (NT$)</label>
+                    <input type="number" id="initial" value="100000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900 text-lg">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">投入頻率</label><select id="freq" onchange="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"><option value="12">每月投入</option><option value="1">每年投入</option></select></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">定期投入額 (NT$)</label><input type="number" id="periodic" value="10000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">持續投入 (年)</label><input type="number" id="payYears" value="10" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-cyan-50 border border-cyan-100 rounded-xl font-black text-slate-900"></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">計畫總年期 (年)</label><input type="number" id="invYears" value="20" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    </div>
+                    <div><label class="block text-[11px] font-black text-slate-600 uppercase">預計年化報酬 (%)</label><input type="number" id="invRate" value="6.0" step="0.1" inputmode="decimal" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                </div>`;
+            } else if (currentSub === 'target') {
+                html = `<div class="space-y-4">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">設定最終財務目標 (NT$)</label>
+                    <input type="number" id="targetFV" value="10000000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-cyan-50 border border-cyan-100 rounded-xl font-black text-slate-900 text-xl">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">投入年數 (年)</label><input type="number" id="targetPayYears" value="6" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">計畫總年限 (年)</label><input type="number" id="targetYears" value="20" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">預計年化報酬 (%)</label><input type="number" id="targetRate" value="4.0" step="0.1" inputmode="decimal" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">投入頻率</label><select id="targetFreq" onchange="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"><option value="12">每月投入</option><option value="1">每年投入</option></select></div>
+                    </div>
+                </div>`;
+            } else if (currentSub === 'irr') {
+                html = `<div class="space-y-4">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">每期投入金額 (NT$)</label>
+                    <input type="number" id="irrP" value="100000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900 text-lg">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">週期</label><select id="irrFreq" onchange="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"><option value="1">每年</option><option value="12">每月</option></select></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">投入年數 (年)</label><input type="number" id="irrY" value="6" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    </div>
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">預計期末領回 (NT$)</label>
+                    <input type="number" id="irrFinal" value="700000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-cyan-50 border border-cyan-100 rounded-xl font-black text-slate-900 text-xl">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">計畫總年限 (年)</label>
+                    <input type="number" id="irrTotal" value="10" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900">
+                </div>`;
+            } else if (currentSub === 'cashflow') {
+                html = `<div class="space-y-4">
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">投入總金額 (NT$)</label>
+                    <input type="number" id="cfLumpSum" value="10000000" inputmode="numeric" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900 text-lg">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">預期年化報酬 (%)</label><input type="number" id="cfRate" value="4.0" step="0.1" inputmode="decimal" oninput="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                        <div><label class="block text-[11px] font-black text-slate-600 uppercase">領取年限 (年)</label><input type="number" id="cfYears" value="20" inputmode="numeric" oninput="validateInput(this)" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900"></div>
+                    </div>
+                    <label class="block text-[11px] font-black text-slate-600 uppercase">規劃領取方式</label>
+                    <select id="cfMode" onchange="calculate()" class="input-focus w-full px-4 py-3 bg-slate-50 border rounded-xl font-black text-slate-900">
+                        <option value="both">本息均領 (領完為止)</option>
+                        <option value="interest">僅領利息 (本金留存)</option>
+                    </select>
+                </div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function updateChartUI(type, labels, datasets) {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, {
+                type: type,
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 500 },
+                    scales: (type !== 'doughnut' ? {
+                        y: { ticks: { font: { weight: 'bold', size: 10 }, color: '#0f172a' } },
+                        x: { ticks: { font: { weight: 'bold', size: 10 }, color: '#0f172a' }, grid: { display: false } }
+                    } : {}),
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { weight: '900', size: 11 }, color: '#0f172a', boxWidth: 12, padding: 20 } }
+                    }
+                }
+            });
+        }
+
+        function solveIRR(flows) {
+            let low = -0.9999, high = 10.0, mid;
+            for(let i=0; i<45; i++) {
+                mid = (low+high)/2;
+                let npv = 0;
+                for(let t=0; t<flows.length; t++) npv += flows[t]/Math.pow(1+mid, t);
+                if(npv > 0) low = mid; else high = mid;
+            }
+            return low;
+        }
+
+        function calculate() {
+            const getVal = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+            const sideCard2 = document.getElementById('sideCard2');
+            
+            try {
+                if (currentMain === 'debt') {
+                    sideCard2.classList.add('hidden');
+                    const P = (currentSub === 'reverse_limit' ? 0 : getVal('principal'));
+                    const rY = getVal('rate'), Y = getVal('years'), G = getVal('grace');
+                    const rM = rY / 100 / 12, tM = Y * 12, gM = G * 12, lM = tM - gM;
+                    if (currentSub === 'calc') {
+                        const M = document.getElementById('method').value;
+                        const gPay = Math.round(P * rM);
+                        let payM = (M === 'PI') ? (rM === 0 ? P / lM : (P * rM * Math.pow(1 + rM, lM)) / (Math.pow(1 + rM, lM) - 1)) : (P / lM + (P * rM));
+                        let totalInt = (M === 'PI') ? (gPay * gM + payM * lM - P) : (gPay * gM + (P * rM + (P / lM + (P / lM * rM))) * lM / 2);
+                        updateUI(Math.round(payM), gPay, Math.round(totalInt), 0, "預估月還款額", "利息總支出", "", [['本金', P], ['利息', Math.round(totalInt)]]);
+                        updateChartUI('doughnut', ['本金', '利息'], [{ data: [P, Math.round(totalInt)], backgroundColor: ['#0f172a', '#0891b2'], borderWidth: 0 }]);
+                    } else if (currentSub === 'reverse_rate') {
+                        const targetP = getVal('payment');
+                        let low = 0, high = 100;
+                        for(let i=0; i<30; i++) {
+                            let mid = (low + high) / 2, r = mid / 100 / 12;
+                            let p = (P * r * Math.pow(1+r, lM)) / (Math.pow(1+r, lM)-1);
+                            if (p > targetP) high = mid; else low = mid;
+                        }
+                        const gPay = Math.round(P * (low / 100 / 12));
+                        updateUI(low.toFixed(3), gPay, Math.round((gPay*gM)+(targetP*lM)-P), 0, "回推年利率", "全期利息", "", [['本金', P], ['利息', Math.round((gPay*gM)+(targetP*lM)-P)]], "%");
+                        updateChartUI('doughnut', ['本金', '回推利息'], [{ data: [P, Math.round((gPay*gM)+(targetP*lM)-P)], backgroundColor: ['#0f172a', '#0891b2'], borderWidth: 0 }]);
+                    } else if (currentSub === 'reverse_limit') {
+                        const targetP = getVal('payment');
+                        const Plimit = rM === 0 ? targetP * lM : targetP * (Math.pow(1+rM, lM)-1) / (rM * Math.pow(1+rM, lM));
+                        const gPay = Math.round(Plimit * rM);
+                        updateUI(Math.round(Plimit), gPay, Math.round((gPay*gM)+(targetP*lM)-Plimit), 0, "回推可貸額度", "可貸金額", "", [['可貸本金', Math.round(Plimit)], ['利息', Math.round((gPay*gM)+(targetP*lM)-Plimit)]]);
+                        updateChartUI('doughnut', ['額度', '利息'], [{ data: [Math.round(Plimit), Math.round((gPay*gM)+(targetP*lM)-Plimit)], backgroundColor: ['#0f172a', '#0891b2'], borderWidth: 0 }]);
+                    }
+                } else if (currentMain === 'asset') {
+                    sideCard2.classList.remove('hidden');
+                    if (currentSub === 'periodic') {
+                        const initP = getVal('initial'), periP = getVal('periodic'), freq = getVal('freq'), rY = getVal('invRate'), payY = getVal('payYears'), totY = getVal('invYears');
+                        const rP = rY / 100 / freq;
+                        let labels = [], dataVal = [], dataCost = [], curV = initP, curC = initP;
+                        for (let i = 0; i <= totY; i++) {
+                            labels.push('第' + i + '年');
+                            if (i > 0) { for (let f = 0; f < freq; f++) { curV = curV * (1 + rP); if (i <= payY) { curV += periP; curC += periP; } } }
+                            dataVal.push(Math.round(curV)); dataCost.push(Math.round(curC));
+                        }
+                        const finalV = dataVal[totY], finalC = dataCost[totY];
+                        updateUI(finalV, periP, finalC, Math.round(finalV - finalC), "計畫成果終值", "累計投入成本", "預期增值回報", [['總投入', finalC], ['增值額', finalV - finalC]]);
+                        updateChartUI('line', labels, [{ label: '資產價值', data: dataVal, borderColor: '#0891b2', backgroundColor: 'rgba(8, 145, 178, 0.1)', fill: true, tension: 0.4 }, { label: '投入成本', data: dataCost, borderColor: '#0f172a', borderDash: [5, 5], fill: false }]);
+                    } else if (currentSub === 'target') {
+                        const fv = getVal('targetFV'), rY = getVal('targetRate'), payY = getVal('targetPayYears'), totY = getVal('targetYears'), freq = getVal('targetFreq');
+                        const rP = rY / 100 / freq, nPay = payY * freq, nWait = (totY - payY) * freq;
+                        let pmt = rP === 0 ? fv / nPay : fv / ( ((Math.pow(1+rP, nPay) - 1)/rP) * Math.pow(1+rP, nWait) );
+                        const totalCost = Math.round(pmt * nPay);
+                        let labels = [], dataVal = [], dataCost = [], curV = 0, curC = 0;
+                        for (let i = 0; i <= totY; i++) {
+                            labels.push('第' + i + '年');
+                            if (i > 0) { for (let f = 0; f < freq; f++) { curV = curV * (1 + rP); if (i <= payY) { curV += pmt; curC += pmt; } } }
+                            dataVal.push(Math.round(curV)); dataCost.push(Math.round(curC));
+                        }
+                        dataVal[totY] = fv;
+                        updateUI(Math.round(pmt), Math.round(pmt), totalCost, fv, "每期應投金額", "累計投入成本", "目標設定終值", [['計畫總成本', totalCost], ['複利貢獻', fv - totalCost]]);
+                        updateChartUI('line', labels, [{ label: '目標路徑', data: dataVal, borderColor: '#0891b2', backgroundColor: 'rgba(8, 145, 178, 0.1)', fill: true, tension: 0.4 }, { label: '投入成本', data: dataCost, borderColor: '#0f172a', borderDash: [5, 5], fill: false }]);
+                        document.getElementById('subLabel').innerText = (freq == 12 ? "預計每月需存:" : "預計每年需存:");
+                    }
+                } else if (currentMain === 'efficiency') {
+                    sideCard2.classList.remove('hidden');
+                    if (currentSub === 'irr') {
+                        const p = getVal('irrP'), f = getVal('irrFreq'), y = getVal('irrY'), fin = getVal('irrFinal'), tot = getVal('irrTotal');
+                        let flows = [], irrAnnual;
+                        if (f === 1) { flows = new Array(tot + 1).fill(0); for (let i = 0; i < y; i++) flows[i] = -p; flows[tot] += fin; irrAnnual = solveIRR(flows) * 100;
+                        } else { flows = new Array(tot * 12 + 1).fill(0); for (let i = 0; i < y * 12; i++) flows[i] = -p; flows[tot * 12] += fin; irrAnnual = (Math.pow(1 + solveIRR(flows), 12) - 1) * 100;
+                        }
+                        const totalC = p * (f === 1 ? y : y * 12);
+                        updateUI(irrAnnual.toFixed(3), p, totalC, fin, "內部報酬率 (IRR)", "總投入成本", "預計總領回", [['投入本金', totalC], ['淨收益', fin - totalC]], "%");
+                        let labels = [], dataVal = [], dataCost = [], r = irrAnnual / 100, cv = 0, cc = 0;
+                        for (let i = 0; i <= tot; i++) {
+                            labels.push('第' + i + '年');
+                            if (i > 0) { let yi = (i <= y) ? (f === 1 ? p : p * 12) : 0; cv = cv * (1 + r) + yi; cc += yi; }
+                            dataVal.push(Math.round(cv)); dataCost.push(Math.round(cc));
+                        }
+                        dataVal[tot] = fin;
+                        updateChartUI('line', labels, [{ label: `增長路徑 (IRR: ${irrAnnual.toFixed(2)}%)`, data: dataVal, borderColor: '#0891b2', backgroundColor: 'rgba(8, 145, 178, 0.1)', fill: true, tension: 0.4 }, { label: '投入成本', data: dataCost, borderColor: '#0f172a', borderDash: [5, 5], fill: false }]);
+                        document.getElementById('subLabel').innerText = "週期投入額:";
+                    } else if (currentSub === 'cashflow') {
+                        const lump = getVal('cfLumpSum'), rY = getVal('cfRate'), years = getVal('cfYears'), mode = document.getElementById('cfMode').value;
+                        const rM = rY / 100 / 12, nM = years * 12;
+                        let monthly = (mode === 'interest') ? (lump * (rY / 100)) / 12 : (rM === 0 ? lump / nM : (lump * rM * Math.pow(1 + rM, nM)) / (Math.pow(1 + rM, nM) - 1));
+                        let labels = [], dataVal = [], curV = lump, totalCollected = 0;
+                        for (let i = 0; i <= years; i++) {
+                            labels.push('第' + i + '年');
+                            if (i > 0) { for (let m = 0; m < 12; m++) { curV = curV * (1 + rM) - monthly; totalCollected += monthly; } }
+                            dataVal.push(Math.round(Math.max(0, curV)));
+                        }
+                        updateUI(Math.round(monthly), Math.round(monthly), lump, Math.round(totalCollected), "預估每月可領金額", "投入本金總額", "規劃累計領回", [['投入本金', lump], ['累積總領回', Math.round(totalCollected)], ['預計產出淨增值', Math.round(totalCollected - (mode==='interest'?0:lump))]]);
+                        updateChartUI('line', labels, [{ label: '資產餘額軌跡', data: dataVal, borderColor: '#0891b2', backgroundColor: 'rgba(8, 145, 178, 0.1)', fill: true, tension: 0.4 }]);
+                    }
+                }
+            } catch (err) { console.error("計算異常", err); }
+        }
+
+        function updateUI(main, subVal, s1, s2, label, s1Label, s2Label, list, unit = "NT$") {
+            document.getElementById('mainValue').innerText = (unit === "NT$" ? formatter.format(main) : main);
+            document.getElementById('mainUnit').innerText = unit;
+            document.getElementById('mainLabel').innerText = label;
+            document.getElementById('subValue').innerText = formatter.format(subVal);
+            document.getElementById('sideLabel1').innerText = s1Label;
+            document.getElementById('sideValue1').innerText = formatter.format(s1);
+            if (currentMain !== 'debt') {
+                document.getElementById('sideLabel2').innerText = s2Label;
+                document.getElementById('sideValue2').innerText = formatter.format(s2);
+            }
+            document.getElementById('summary-list').innerHTML = list.map((item, idx) => `
+                <div class="flex justify-between items-center ${idx === list.length - 1 ? 'pt-5 border-t-2 border-slate-100' : ''}">
+                    <span class="text-sm font-black text-slate-500">${item[0]}</span>
+                    <span class="${idx === list.length - 1 ? 'text-3xl font-black text-cyan-600' : 'text-lg font-black text-slate-900'}">${typeof item[1] === 'number' ? formatter.format(item[1]) : item[1]}</span>
+                </div>`).join('');
+        }
+
+        window.onload = () => { switchMainTab('debt'); };
+    </script>
+</body>
+</html>
